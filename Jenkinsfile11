@@ -36,25 +36,31 @@ pipeline {
 
     stage('Deploy') {
       steps {
-        // Intentional error for Task 2 failure-handling test (revert to: sh 'docker build -t todo .')
-        sh 'docker build -t todo -f BrokenDockerfile .'
+        // Build the image
+        sh 'docker build -t todo .'
 
-        sh 'docker rm -f todo_container || true'
-        // Run the container with a specific name (e.g., 'todo_container')
-        sh 'docker run -d -p 8100:8000 --name todo_container todo'
+        // Clean up any leftover containers from an earlier run
+        sh 'docker rm -f todo_container1 todo_container2 || true'
+
+        // Run two containers using the same image on ports 8000 and 8001
+        sh 'docker run -d -p 8000:8000 --name todo_container1 todo'
+        sh 'docker run -d -p 8001:8000 --name todo_container2 todo'
+
+        // Verify both containers are running
+        sh 'docker ps --filter "name=todo_container" --filter "status=running"'
       }
       post {
         always {
           sh '''
-            if [ "$(docker ps -aq -f name=^todo_container$)" ]; then
-              echo "Waiting 15 seconds before stopping and deleting container..."
+            if [ "$(docker ps -aq -f name=^todo_container1$)" ] || [ "$(docker ps -aq -f name=^todo_container2$)" ]; then
+              echo "Waiting 15 seconds before stopping and deleting containers..."
               sleep 15
-              echo "Stopping container..."
-              docker stop todo_container || true
-              echo "Removing container..."
-              docker rm todo_container || true
+              echo "Stopping containers..."
+              docker stop todo_container1 todo_container2 || true
+              echo "Removing containers..."
+              docker rm todo_container1 todo_container2 || true
             else
-              echo "No container created; skipping cleanup."
+              echo "No containers created; skipping cleanup."
             fi
           '''
         }
