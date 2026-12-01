@@ -36,27 +36,41 @@ pipeline {
 
     stage('Deploy') {
       steps {
-        // Build the image
-        sh 'docker build -t todo .'
-        
+        // Intentional error for Task 2 failure-handling test (revert to: sh 'docker build -t todo .')
+        sh 'docker build -t todo -f BrokenDockerfile .'
+
+        sh 'docker rm -f todo_container || true'
         // Run the container with a specific name (e.g., 'todo_container')
         sh 'docker run -d -p 8100:8000 --name todo_container todo'
       }
       post {
         always {
-          echo 'Waiting for 2 minutes before stopping and deleting containers...'
-          // Sleep for 2 minutes before stopping and deleting containers
-          sleep 120
-
-          // Stop the container using its name
-          echo 'Stopping container...'
-          sh 'docker stop todo_container'
-
-          // Remove the container
-          echo 'Removing container...'
-          sh 'docker rm todo_container'
+          sh '''
+            if [ "$(docker ps -aq -f name=^todo_container$)" ]; then
+              echo "Waiting 15 seconds before stopping and deleting container..."
+              sleep 15
+              echo "Stopping container..."
+              docker stop todo_container || true
+              echo "Removing container..."
+              docker rm todo_container || true
+            else
+              echo "No container created; skipping cleanup."
+            fi
+          '''
         }
       }
+    }
+  }
+
+  post {
+    success {
+      echo 'Pipeline executed successfully'
+    }
+    failure {
+      echo 'Pipeline execution failed'
+    }
+    always {
+      echo 'Pipeline execution completed'
     }
   }
 }
