@@ -4,7 +4,13 @@ pipeline {
   stages {
     stage('Code Checkout') {
       steps {
-        git branch: 'develop', url: 'https://github.com/Muhammad-Iqbal-Latif/django-todo-cicd.git'
+        script {
+          // Use the triggering SCM branch if available; fallback to 'develop' for inline GUI runs
+          def targetBranch = env.GIT_BRANCH ? sh(script: 'b="${GIT_BRANCH#refs/remotes/}"; echo "${b#origin/}"', returnStdout: true).trim() : 'develop'
+          git branch: targetBranch, url: 'https://github.com/Muhammad-Iqbal-Latif/django-todo-cicd.git'
+
+          env.CURRENT_BRANCH = sh(script: 'git rev-parse --abbrev-ref HEAD', returnStdout: true).trim()
+        }
 
         sh '''
           REPO_URL=$(git config --get remote.origin.url)
@@ -35,6 +41,12 @@ pipeline {
     }
 
     stage('Deploy') {
+      // Standard Pipeline jobs do not set BRANCH_NAME for `when { branch ... }`, so check CURRENT_BRANCH
+      when {
+        expression {
+          return env.CURRENT_BRANCH == 'develop'
+        }
+      }
       steps {
         // Build the image
         sh 'docker build -t todo .'
