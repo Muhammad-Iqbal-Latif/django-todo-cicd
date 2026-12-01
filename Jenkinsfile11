@@ -8,7 +8,7 @@ pipeline {
       }
       steps {
             // Run the Django server in the foreground
-            sh 'python3 manage.py check' 
+            sh 'python3 manage.py' 
             echo 'Django server started. Proceeding to next stage...'
       }
     }
@@ -19,7 +19,7 @@ pipeline {
         sh 'docker build -t todo .'
         
         // Run the container with a specific name (e.g., 'todo_container')
-        sh 'docker run -d -p 8000:8000 --name todo_container todo'
+        sh 'docker run -d -p 8100:8000 --name todo_container todo'
       }
       post {
         always {
